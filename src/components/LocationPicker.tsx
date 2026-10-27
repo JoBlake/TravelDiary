@@ -25,6 +25,46 @@ const SELECTED_ZOOM = 15 // zoom level once a specific place is picked
 
 const EMPTY_FORM: DiaryPlaceFormValues = { visitedOn: '', rating: 0, notes: '' }
 
+interface MapView {
+  center: { lat: number; lng: number }
+  zoom: number
+}
+
+const MAP_VIEW_KEY = 'traveldiary.mapView'
+
+function loadMapView(): MapView | null {
+  try {
+    const raw = localStorage.getItem(MAP_VIEW_KEY)
+    if (!raw) return null
+    const v = JSON.parse(raw)
+    if (
+      typeof v?.center?.lat === 'number' &&
+      typeof v?.center?.lng === 'number' &&
+      typeof v?.zoom === 'number'
+    ) {
+      return v
+    }
+  } catch {
+    // Storage unavailable or corrupt — fall back to the default view.
+  }
+  return null
+}
+
+/**
+ * Last camera position. Cached at module level (survives the Map tab
+ * unmounting) and mirrored to localStorage (survives a page refresh).
+ */
+let lastMapView: MapView | null = loadMapView()
+
+function saveMapView(view: MapView) {
+  lastMapView = view
+  try {
+    localStorage.setItem(MAP_VIEW_KEY, JSON.stringify(view))
+  } catch {
+    // Ignore storage errors; the in-memory copy still works.
+  }
+}
+
 interface ExistingEntry {
   id: string
   visited_on: string | null
@@ -62,9 +102,23 @@ function MapController({
   focusPlace: FocusTarget | null
 }) {
   const map = useMap()
-  const hasCenteredOnUser = useRef(false)
+  // If we're restoring a previous view, don't override it with geolocation.
+  const hasCenteredOnUser = useRef(lastMapView !== null)
   const pickedRef = useRef(place)
   pickedRef.current = place
+
+  // Remember the camera position whenever the map settles.
+  useEffect(() => {
+    if (!map) return
+    const listener = map.addListener('idle', () => {
+      const center = map.getCenter()
+      const zoom = map.getZoom()
+      if (center && zoom !== undefined) {
+        saveMapView({ center: { lat: center.lat(), lng: center.lng() }, zoom })
+      }
+    })
+    return () => listener.remove()
+  }, [map])
 
   // Once, on load: try to center on the user's current location, unless
   // a place has already been picked by the time the browser responds.
@@ -469,8 +523,8 @@ export function LocationPicker() {
       <div className="location-picker-body">
         <div className="map-container">
           <Map
-            defaultCenter={DEFAULT_CENTER}
-            defaultZoom={DEFAULT_ZOOM}
+            defaultCenter={lastMapView?.center ?? DEFAULT_CENTER}
+            defaultZoom={lastMapView?.zoom ?? DEFAULT_ZOOM}
             gestureHandling="greedy"
             disableDefaultUI={false}
             onClick={handleMapClick}
