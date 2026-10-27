@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate, NavLink } from 'react-router-do
 import { AuthProvider, useAuth } from './lib/auth'
 import { supabase } from './lib/supabase'
 import { AuthForm } from './components/AuthForm'
+import { UpdatePasswordForm } from './components/UpdatePasswordForm'
 import { ProfileScreen } from './components/ProfileScreen'
 import { LocationPickerScreen } from './components/LocationPicker'
 import { DiariesScreen } from './components/DiariesScreen'
@@ -42,9 +43,11 @@ function TopNav() {
 }
 
 function AppShell() {
-  const { session, loading } = useAuth()
+  const { session, loading, recovering } = useAuth()
 
   if (loading) return <p className="loading-note">Loading…</p>
+
+  if (session && recovering) return <UpdatePasswordForm />
 
   if (!session) {
     return (

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 
-type Mode = 'sign-in' | 'sign-up'
-type Status = 'idle' | 'submitting' | 'check-email'
+type Mode = 'sign-in' | 'sign-up' | 'forgot'
+type Status = 'idle' | 'submitting' | 'check-email' | 'reset-sent'
 
 export function AuthForm() {
   const [mode, setMode] = useState<Mode>('sign-in')
@@ -22,7 +22,17 @@ export function AuthForm() {
     setError(null)
     setStatus('submitting')
 
-    if (mode === 'sign-in') {
+    if (mode === 'forgot') {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin,
+      })
+      if (error) {
+        setError(error.message)
+        setStatus('idle')
+      } else {
+        setStatus('reset-sent')
+      }
+    } else if (mode === 'sign-in') {
       const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -51,6 +61,27 @@ export function AuthForm() {
     }
   }
 
+  if (status === 'reset-sent') {
+    return (
+      <div className="auth-form">
+        <h1>Check your email</h1>
+        <p>
+          If an account exists for <strong>{email}</strong>, we sent a link to
+          reset your password. Click it to choose a new one.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setMode('sign-in')
+            setStatus('idle')
+          }}
+        >
+          Back to sign in
+        </button>
+      </div>
+    )
+  }
+
   if (status === 'check-email') {
     return (
       <div className="auth-form">
@@ -74,7 +105,16 @@ export function AuthForm() {
 
   return (
     <div className="auth-form">
-      <h1>{mode === 'sign-in' ? 'Sign in' : 'Create an account'}</h1>
+      <h1>
+        {mode === 'sign-in'
+          ? 'Sign in'
+          : mode === 'sign-up'
+            ? 'Create an account'
+            : 'Reset your password'}
+      </h1>
+      {mode === 'forgot' && (
+        <p>Enter your email and we'll send you a link to reset your password.</p>
+      )}
       <form onSubmit={handleSubmit}>
         {mode === 'sign-up' && (
           <label>
@@ -97,6 +137,7 @@ export function AuthForm() {
             autoComplete="email"
           />
         </label>
+        {mode !== 'forgot' && (
         <label>
           Password
           <input
@@ -108,19 +149,40 @@ export function AuthForm() {
             autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
           />
         </label>
+        )}
         {error && <p className="form-error">{error}</p>}
         <button type="submit" disabled={status === 'submitting'}>
           {status === 'submitting'
             ? 'Please wait…'
             : mode === 'sign-in'
               ? 'Sign in'
-              : 'Sign up'}
+              : mode === 'sign-up'
+                ? 'Sign up'
+                : 'Send reset link'}
         </button>
       </form>
-      <button type="button" className="auth-switch" onClick={switchMode}>
+      {mode === 'sign-in' && (
+        <button
+          type="button"
+          className="auth-switch"
+          onClick={() => {
+            setMode('forgot')
+            setError(null)
+          }}
+        >
+          Forgot your password?
+        </button>
+      )}
+      <button
+        type="button"
+        className="auth-switch"
+        onClick={mode === 'forgot' ? () => setMode('sign-in') : switchMode}
+      >
         {mode === 'sign-in'
           ? "Don't have an account? Sign up"
-          : 'Already have an account? Sign in'}
+          : mode === 'sign-up'
+            ? 'Already have an account? Sign in'
+            : 'Back to sign in'}
       </button>
     </div>
   )
