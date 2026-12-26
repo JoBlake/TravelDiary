@@ -1,0 +1,4 @@
+# Read by Cloudflare Pages. Remove X-Robots-Tag when the site goes public.
+/*
+  X-Robots-Tag: noindex
+  X-Frame-Options: DENY
