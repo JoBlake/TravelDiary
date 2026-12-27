@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { ChangePasswordForm } from './ChangePasswordForm'
 
 export function ProfileScreen() {
   const { user } = useAuth()
+  const userId = user?.id
   const [displayName, setDisplayName] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -15,13 +17,13 @@ export function ProfileScreen() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!user) return
+    if (!userId) return
     let cancelled = false
 
     supabase
       .from('profiles')
       .select('display_name')
-      .eq('id', user.id)
+      .eq('id', userId)
       .single()
       .then(({ data, error }) => {
         if (cancelled) return
@@ -32,7 +34,9 @@ export function ProfileScreen() {
     return () => {
       cancelled = true
     }
-  }, [user])
+    // Keyed on the id: changing the password replaces the user object, and
+    // reloading then would discard an unsaved display name.
+  }, [userId])
 
   const handleSave = async (event: FormEvent) => {
     event.preventDefault()
@@ -98,6 +102,8 @@ export function ProfileScreen() {
           {saved && <span className="save-confirmation">Saved</span>}
         </div>
       </form>
+
+      {user?.email && <ChangePasswordForm email={user.email} />}
 
       <section className="danger-zone">
         <h2>Delete account</h2>
